@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+
+{% block title %}Peta Isu — TILIEK{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/peta_isu.css') }}">
+{% endblock %}
+
+{% block content %}
+
+<main class="issue-page">
+
+    <!-- HERO -->
+    <section class="issue-hero">
+        <div class="issue-meta">
+            <span>TILIEK / PETA ISU</span>
+            <span>BERITA · DATA · PERSPEKTIF</span>
+        </div>
+
+        <div class="issue-hero-content">
+            <span class="section-kicker">ANALISIS PEMBERITAAN</span>
+            <h1>Membaca pola di balik pemberitaan.</h1>
+            <p>
+                Menelusuri kelompok isu, kecenderungan nada berita,
+                dan perkembangan percakapan publik dari waktu ke waktu.
+            </p>
+        </div>
+
+        <div class="issue-hero-footer">
+            <span>01 / PEMETAAN ISU</span>
+            <span>MENGURAI ARUS INFORMASI</span>
+        </div>
+    </section>
+
+
+    <!-- RINGKASAN -->
+    <section class="issue-summary">
+        <div class="summary-item">
+            <span class="summary-label">TOPIK TERPETAKAN</span>
+            <strong id="totalTopics">{{ total_topics }}</strong>
+            <span class="summary-note">Kelompok hasil clustering</span>
+        </div>
+
+        <div class="summary-item">
+            <span class="summary-label">BERITA TERANALISIS</span>
+            <strong id="totalAnalyzed">{{ total_analyzed }}</strong>
+            <span class="summary-note">Berita hasil pengolahan</span>
+        </div>
+
+        <div class="summary-item">
+            <span class="summary-label">TOPIK TERBANYAK</span>
+            <strong class="summary-highlight" id="largestTopic">{{ largest_topic }}</strong>
+            <span class="summary-note">Berdasarkan jumlah berita</span>
+        </div>
+    </section>
+
+
+    <!-- PETA TOPIK -->
+    <section class="issue-section" id="peta-topik">
+
+        <div class="section-heading">
+            <div>
+                <span class="section-kicker">01 / CLUSTERING</span>
+                <h2>Peta Topik</h2>
+            </div>
+            <p>
+                Kelompok pemberitaan yang terbentuk berdasarkan
+                kemiripan isi dan pembahasan.
+            </p>
+        </div>
+
+        <div class="topic-layout">
+
+            <div class="topic-intro">
+                <span class="editorial-number">01</span>
+                <h3>Isu yang membentuk percakapan publik.</h3>
+                <p>
+                    Setiap kelompok merepresentasikan sejumlah berita
+                    yang memiliki kemiripan pembahasan.
+                </p>
+                <span class="topic-total">
+                    <strong id="topicCount">{{ "%02d"|format(topics|length) }}</strong>
+                    <small>TOPIK DITAMPILKAN</small>
+                </span>
+            </div>
+
+            <div class="topic-list" id="topicList">
+
+                {% for topic in topics %}
+                <article class="topic-item">
+                    <span class="topic-index">{{ "%02d"|format(loop.index) }}</span>
+
+                    <div class="topic-info">
+                        <h3>{{ topic.nama_topik }}</h3>
+                        <p>{{ topic.kata_kunci }}</p>
+                    </div>
+
+                    <strong>{{ topic.jumlah_berita }}</strong>
+                </article>
+                {% else %}
+                <p>Belum ada topik aktif.</p>
+                {% endfor %}
+
+            </div>
+        </div>
+    </section>
+
+
+    <!-- NADA BERITA -->
+    <section class="issue-section sentiment-section" id="nada-berita">
+
+        <div class="section-heading">
+            <div>
+                <span class="section-kicker">02 / SENTIMENT ANALYSIS</span>
+                <h2>Nada Berita</h2>
+            </div>
+            <p>
+                Mengamati kecenderungan sentimen dalam keseluruhan
+                pemberitaan maupun pada topik tertentu.
+            </p>
+        </div>
+
+        <div class="sentiment-panel">
+
+            <div class="sentiment-description">
+                <span class="editorial-number">02</span>
+                <h3>Bagaimana suatu isu diberitakan?</h3>
+                <p>
+                    Pilih topik untuk melihat perbandingan sentimen
+                    positif, netral, dan negatif dari berita yang dianalisis.
+                </p>
+
+                <label for="sentimentTopic">PILIH TOPIK PEMBERITAAN</label>
+                <select id="sentimentTopic">
+                    <option value="all">Semua Topik</option>
+                    {% for topic in topics %}
+                    <option value="{{ topic.id }}">{{ topic.nama_topik }}</option>
+                    {% endfor %}
+                </select>
+
+                <div class="sentiment-total">
+                    <strong id="sentimentTotal">0</strong>
+                    <span>BERITA DIANALISIS</span>
+                </div>
+            </div>
+
+            <div class="sentiment-visual">
+                <div class="sentiment-chart-wrap">
+                    <canvas id="sentimentChart"></canvas>
+                </div>
+
+                <div class="sentiment-legend">
+                    <div>
+                        <span class="legend-dot positive"></span>
+                        <span>Positif</span>
+                        <strong id="positiveValue">0%</strong>
+                    </div>
+                    <div>
+                        <span class="legend-dot neutral"></span>
+                        <span>Netral</span>
+                        <strong id="neutralValue">0%</strong>
+                    </div>
+                    <div>
+                        <span class="legend-dot negative"></span>
+                        <span>Negatif</span>
+                        <strong id="negativeValue">0%</strong>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <p class="analysis-note">
+            Catatan: sentimen merupakan hasil klasifikasi teks berita,
+            bukan penilaian terhadap benar atau salahnya suatu informasi.
+        </p>
+    </section>
+
+
+    <!-- DENYUT ISU -->
+    <section class="issue-section trend-section" id="denyut-isu">
+
+        <div class="section-heading">
+            <div>
+                <span class="section-kicker">03 / TREND ANALYSIS</span>
+                <h2>Denyut Isu</h2>
+            </div>
+            <p>
+                Melihat perubahan intensitas pemberitaan dan
+                perkembangan perhatian media terhadap suatu isu.
+            </p>
+        </div>
+
+        <div class="trend-panel">
+
+            <div class="trend-toolbar">
+                <div>
+                    <h3>Perkembangan pemberitaan</h3>
+                    <p>Jumlah berita berdasarkan tanggal terbit.</p>
+                </div>
+
+                <div class="trend-filter">
+                    <label for="trendTopic">TOPIK</label>
+                    <select id="trendTopic">
+                        <option value="all">Semua Topik</option>
+                        {% for topic in topics %}
+                        <option value="{{ topic.id }}">{{ topic.nama_topik }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="trend-chart-wrap">
+                <canvas id="trendChart"></canvas>
+            </div>
+
+            <div class="trend-footer">
+                <span>SUMBER: DATA BERITA TILIEK</span>
+                <span>PERIODE: 30 HARI TERAKHIR</span>
+            </div>
+
+        </div>
+    </section>
+
+</main>
+
+{% endblock %}
+
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    window.petaIsuData = {
+        sentiment: {{ sentiment_data | tojson }},
+        trendLabels: {{ trend_labels | tojson }},
+        trend: {{ trend_data | tojson }}
+    };
+</script>
+
+<script src="{{ url_for('static', filename='js/peta_isu.js') }}"></script>
+{% endblock %}

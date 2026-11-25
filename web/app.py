@@ -148,6 +148,279 @@ def get_sorotan_data():
     }
 
 
+
+# ==================================================
+# PETA ISU DATA
+# ==================================================
+
+def get_peta_isu_data():
+
+    today = date.today()
+    start_date = today - timedelta(days=29)
+
+    with get_db_connection() as connection:
+
+        # Semua topik aktif, termasuk yang belum memiliki berita
+        topic_data = connection.execute("""
+            SELECT
+                t.id,
+                t.nama_topik,
+                t.kata_kunci,
+                COUNT(DISTINCT hc.berita_id) AS jumlah_berita
+            FROM topik t
+            LEFT JOIN hasil_clustering hc
+                ON hc.topik_id = t.id
+            WHERE t.aktif = 1
+            GROUP BY
+                t.id,
+                t.nama_topik,
+                t.kata_kunci
+            ORDER BY
+                jumlah_berita DESC,
+                t.nama_topik ASC
+        """).fetchall()
+
+        # Total berita unik yang sudah masuk topik aktif
+        total_analyzed = connection.execute("""
+            SELECT COUNT(DISTINCT hc.berita_id)
+            FROM hasil_clustering hc
+            JOIN topik t ON t.id = hc.topik_id
+            WHERE t.aktif = 1
+        """).fetchone()[0]
+
+        # Sentimen per topik
+        sentiment_rows = connection.execute("""
+            SELECT
+                hc.topik_id,
+
+                COUNT(DISTINCT CASE
+                    WHEN LOWER(TRIM(hs.label_sentimen))
+                        IN ('positif', 'positive')
+                    THEN hc.berita_id
+                END) AS positif,
+
+                COUNT(DISTINCT CASE
+                    WHEN LOWER(TRIM(hs.label_sentimen))
+                        IN ('netral', 'neutral')
+                    THEN hc.berita_id
+                END) AS netral,
+
+                COUNT(DISTINCT CASE
+                    WHEN LOWER(TRIM(hs.label_sentimen))
+                        IN ('negatif', 'negative')
+                    THEN hc.berita_id
+                END) AS negatif
+
+            FROM hasil_clustering hc
+
+            JOIN topik t
+                ON t.id = hc.topik_id
+
+            JOIN hasil_sentimen hs
+                ON hs.berita_id = hc.berita_id
+
+            WHERE t.aktif = 1
+
+            GROUP BY hc.topik_id
+        """).fetchall()
+
+        # Sentimen seluruh berita pada topik aktif
+        overall_sentiment = connection.execute("""
+            SELECT
+                COUNT(DISTINCT CASE
+                    WHEN LOWER(TRIM(hs.label_sentimen))
+                        IN ('positif', 'positive')
+                    THEN hc.berita_id
+                END) AS positif,
+
+                COUNT(DISTINCT CASE
+                    WHEN LOWER(TRIM(hs.label_sentimen))
+                        IN ('netral', 'neutral')
+                    THEN hc.berita_id
+                END) AS netral,
+
+                COUNT(DISTINCT CASE
+                    WHEN LOWER(TRIM(hs.label_sentimen))
+                        IN ('negatif', 'negative')
+                    THEN hc.berita_id
+                END) AS negatif
+
+            FROM hasil_clustering hc
+
+            JOIN topik t
+                ON t.id = hc.topik_id
+
+            JOIN hasil_sentimen hs
+                ON hs.berita_id = hc.berita_id
+
+            WHERE t.aktif = 1
+        """).fetchone()
+
+        # Aktivitas berita berdasarkan tanggal dan topik
+        trend_rows = connection.execute("""
+            SELECT
+                hc.topik_id,
+                PARSE_RSS_DATE(b.tanggal_terbit) AS tanggal,
+                COUNT(DISTINCT b.id) AS jumlah
+
+            FROM hasil_clustering hc
+
+            JOIN topik t
+                ON t.id = hc.topik_id
+
+            JOIN berita b
+                ON b.id = hc.berita_id
+
+            WHERE t.aktif = 1
+                AND PARSE_RSS_DATE(b.tanggal_terbit)
+                    BETWEEN ? AND ?
+
+            GROUP BY
+                hc.topik_id,
+                PARSE_RSS_DATE(b.tanggal_terbit)
+
+            ORDER BY tanggal ASC
+        """, (
+            start_date.isoformat(),
+            today.isoformat()
+        )).fetchall()
+
+        # Aktivitas seluruh berita dari topik aktif
+        overall_trend_rows = connection.execute("""
+            SELECT
+                PARSE_RSS_DATE(b.tanggal_terbit) AS tanggal,
+                COUNT(DISTINCT b.id) AS jumlah
+
+            FROM hasil_clustering hc
+
+            JOIN topik t
+                ON t.id = hc.topik_id
+
+            JOIN berita b
+                ON b.id = hc.berita_id
+
+            WHERE t.aktif = 1
+                AND PARSE_RSS_DATE(b.tanggal_terbit)
+                    BETWEEN ? AND ?
+
+            GROUP BY PARSE_RSS_DATE(b.tanggal_terbit)
+
+            ORDER BY tanggal ASC
+        """, (
+            start_date.isoformat(),
+            today.isoformat()
+        )).fetchall()
+
+
+    # ==============================================
+    # MENYIAPKAN DAFTAR TOPIK
+    # ==============================================
+
+    topics = []
+
+    for topic in topic_data:
+        topics.append({
+            "id": topic["id"],
+            "nama_topik": topic["nama_topik"],
+            "kata_kunci": topic["kata_kunci"] or "-",
+            "jumlah_berita": topic["jumlah_berita"]
+        })
+
+    total_topics = len(topics)
+
+    largest_topic = (
+        topics[0]["nama_topik"]
+        if topics and topics[0]["jumlah_berita"] > 0
+        else "-"
+    )
+
+
+    # ==============================================
+    # MENYIAPKAN DATA SENTIMEN
+    # ==============================================
+
+    sentiment_data = {}
+
+    def format_sentiment(row):
+        positif = row["positif"] or 0
+        netral = row["netral"] or 0
+        negatif = row["negatif"] or 0
+
+        total = positif + netral + negatif
+
+        return {
+            "positif": positif,
+            "netral": netral,
+            "negatif": negatif,
+            "total": total,
+            "persentase": [
+                round(positif / total * 100, 1) if total else 0,
+                round(netral / total * 100, 1) if total else 0,
+                round(negatif / total * 100, 1) if total else 0
+            ]
+        }
+
+    sentiment_data["all"] = format_sentiment(overall_sentiment)
+
+    for row in sentiment_rows:
+        sentiment_data[str(row["topik_id"])] = format_sentiment(row)
+
+
+    # ==============================================
+    # MENYIAPKAN LABEL TANGGAL
+    # ==============================================
+
+    trend_labels = []
+    date_keys = []
+
+    for day in range(30):
+        current_date = start_date + timedelta(days=day)
+
+        date_keys.append(current_date.isoformat())
+        trend_labels.append(current_date.strftime("%d/%m"))
+
+
+    # ==============================================
+    # MENYIAPKAN DATA DENYUT ISU
+    # ==============================================
+
+    trend_data = {
+        "all": [0] * 30
+    }
+
+    date_index = {
+        date_key: index
+        for index, date_key in enumerate(date_keys)
+    }
+
+    for row in overall_trend_rows:
+        tanggal = row["tanggal"]
+
+        if tanggal in date_index:
+            trend_data["all"][date_index[tanggal]] = row["jumlah"]
+
+    for topic in topics:
+        trend_data[str(topic["id"])] = [0] * 30
+
+    for row in trend_rows:
+        tanggal = row["tanggal"]
+        topic_id = str(row["topik_id"])
+
+        if tanggal in date_index and topic_id in trend_data:
+            trend_data[topic_id][date_index[tanggal]] = row["jumlah"]
+
+
+    return {
+        "topics": topics,
+        "total_topics": total_topics,
+        "total_analyzed": total_analyzed,
+        "largest_topic": largest_topic,
+        "sentiment_data": sentiment_data,
+        "trend_labels": trend_labels,
+        "trend_data": trend_data
+    }
+
+
 # ==================================================
 # SOROTAN
 # ==================================================
@@ -282,7 +555,10 @@ def telusur():
 
 @app.route("/peta-isu")
 def peta_isu():
-    return render_template("home.html")
+    return render_template(
+        "peta_isu.html",
+        **get_peta_isu_data()
+    )
 
 
 # ==================================================

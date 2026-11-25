@@ -64,8 +64,9 @@ def analisis_sentimen(teks, tokenizer, model):
     return label, round(confidence, 4)
 
 
+
 def proses_semua_sentimen():
-    """Memproses seluruh berita dan menyimpan hasilnya ke database."""
+    """Memproses sentimen berdasarkan hasil preprocessing."""
 
     init_db()
 
@@ -76,24 +77,23 @@ def proses_semua_sentimen():
     try:
         berita_list = conn.execute("""
             SELECT
-                b.id,
-                b.judul,
-                b.ringkasan
-            FROM berita b
+                hp.berita_id AS id,
+                hp.teks_preprocessing
+            FROM hasil_preprocessing hp
             LEFT JOIN hasil_sentimen hs
-                ON b.id = hs.berita_id
+                ON hp.berita_id = hs.berita_id
             WHERE hs.berita_id IS NULL
-            ORDER BY b.id ASC
+            ORDER BY hp.berita_id ASC
         """).fetchall()
 
         total = len(berita_list)
 
         for nomor, berita in enumerate(berita_list, start=1):
 
-            teks = (
-                f"{berita['judul'] or ''}. "
-                f"{berita['ringkasan'] or ''}"
-            ).strip()
+            teks = berita["teks_preprocessing"] or ""
+
+            if not teks.strip():
+                continue
 
             label, confidence = analisis_sentimen(
                 teks,
@@ -121,11 +121,11 @@ def proses_semua_sentimen():
 
             if nomor % 10 == 0 or nomor == total:
                 conn.commit()
-                print(
-                    f"Memproses berita {nomor}/{total}"
-                )
+                print(f"Memproses berita {nomor}/{total}")
 
-        print(f"\nBerhasil menganalisis {total} berita baru.")
+        conn.commit()
+
+        print(f"\nBerhasil menganalisis {total} berita.")
 
     except Exception as e:
         conn.rollback()

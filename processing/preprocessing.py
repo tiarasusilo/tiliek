@@ -142,6 +142,7 @@ def preprocessing(teks):
     return " ".join(tokens)
 
 
+
 def proses_semua_berita():
     from database.db import get_connection, init_db
 
@@ -153,7 +154,8 @@ def proses_semua_berita():
             SELECT
                 b.id,
                 b.judul,
-                b.ringkasan
+                b.ringkasan,
+                b.isi_berita
             FROM berita b
             LEFT JOIN hasil_preprocessing hp
                 ON b.id = hp.berita_id
@@ -162,9 +164,15 @@ def proses_semua_berita():
         """).fetchall()
 
         for berita in berita_list:
+            teks_utama = (
+                berita["isi_berita"]
+                or berita["ringkasan"]
+                or ""
+            )
+
             teks_asli = (
                 f"{berita['judul'] or ''} "
-                f"{berita['ringkasan'] or ''}"
+                f"{teks_utama}"
             )
 
             teks_hasil = preprocessing(teks_asli)
@@ -195,4 +203,3 @@ def proses_semua_berita():
 
 if __name__ == "__main__":
     proses_semua_berita()
-

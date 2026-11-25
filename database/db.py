@@ -11,7 +11,40 @@ def get_connection():
     conn.row_factory = sqlite3.Row
     return conn
 
+def migrate_article_content():
+    conn = get_connection()
 
+    try:
+        columns = [
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(berita)").fetchall()
+        ]
+
+        if "isi_berita" not in columns:
+            conn.execute("""
+                ALTER TABLE berita
+                ADD COLUMN isi_berita TEXT
+            """)
+
+        if "status_isi" not in columns:
+            conn.execute("""
+                ALTER TABLE berita
+                ADD COLUMN status_isi TEXT DEFAULT 'belum'
+            """)
+
+        if "konten_diambil_pada" not in columns:
+            conn.execute("""
+                ALTER TABLE berita
+                ADD COLUMN konten_diambil_pada TEXT
+            """)
+
+        conn.commit()
+        print("Migrasi isi artikel berhasil.")
+
+    finally:
+        conn.close()
+
+        
 def init_db():
     conn = get_connection()
 

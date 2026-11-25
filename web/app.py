@@ -4,6 +4,8 @@ from email.utils import parsedate_to_datetime
 from datetime import date, timedelta
 
 from flask import Flask, render_template, request
+from flask import jsonify
+from chatbot.engine import process_message
 
 
 app = Flask(__name__)
@@ -567,7 +569,38 @@ def peta_isu():
 
 @app.route("/chatbot")
 def chatbot():
-    return render_template("home.html")
+    return render_template("chatbot.html")
+
+@app.route("/api/chatbot", methods=["POST"])
+def api_chatbot():
+    data = request.get_json(silent=True) or {}
+
+    message = data.get("message", "")
+
+    if not isinstance(message, str) or not message.strip():
+        return jsonify({
+            "intent": None,
+            "response": "Silakan tuliskan pertanyaan terlebih dahulu.",
+            "news": [],
+            "topics": []
+        }), 400
+
+    try:
+        result = process_message(message)
+        return jsonify(result)
+
+    except Exception:
+        app.logger.exception("Terjadi kesalahan pada chatbot")
+
+        return jsonify({
+            "intent": "error",
+            "response": (
+                "Maaf, terjadi kendala saat memproses pertanyaan. "
+                "Silakan coba kembali."
+            ),
+            "news": [],
+            "topics": []
+        }), 500
 
 
 # ==================================================

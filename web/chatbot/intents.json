@@ -1,0 +1,166 @@
+{
+  "intents": [
+    {
+      "tag": "salam",
+      "type": "static",
+      "patterns": [
+        "halo",
+        "hai",
+        "hello",
+        "selamat pagi",
+        "selamat siang",
+        "selamat sore",
+        "selamat malam"
+      ],
+      "responses": [
+        "Halo! Selamat datang di Tanya Tiliek. Ada informasi berita atau isu publik yang ingin kamu cari?"
+      ]
+    },
+    {
+      "tag": "terima_kasih",
+      "type": "static",
+      "patterns": [
+        "terima kasih",
+        "makasih",
+        "thanks",
+        "terimakasih"
+      ],
+      "responses": [
+        "Sama-sama! Senang bisa membantu kamu menjelajahi informasi di TILIEK."
+      ]
+    },
+    {
+      "tag": "bantuan",
+      "type": "static",
+      "patterns": [
+        "apa yang bisa kamu lakukan",
+        "kamu bisa apa",
+        "bantuan",
+        "cara menggunakan chatbot",
+        "fitur apa saja"
+      ],
+      "responses": [
+        "Saya bisa membantu mencari berita, melihat topik pemberitaan, mengetahui sentimen berita, menampilkan statistik, serta menganalisis dan membandingkan isu berdasarkan berita yang tersedia di TILIEK."
+      ]
+    },
+    {
+      "tag": "jumlah_berita",
+      "type": "database",
+      "patterns": [
+        "berapa jumlah berita",
+        "berapa total berita",
+        "ada berapa berita",
+        "jumlah berita yang dikumpulkan",
+        "total berita tiliek"
+      ]
+    },
+    {
+      "tag": "berita_terbaru",
+      "type": "database",
+      "patterns": [
+        "berita terbaru",
+        "berita paling baru",
+        "berita hari ini",
+        "tampilkan berita terbaru",
+        "apa berita terkini"
+      ]
+    },
+    {
+      "tag": "cari_berita",
+      "type": "database",
+      "patterns": [
+        "cari berita tentang",
+        "berita mengenai",
+        "ada berita tentang",
+        "tampilkan berita tentang",
+        "saya ingin mencari berita"
+      ]
+    },
+    {
+      "tag": "sentimen_berita",
+      "type": "database",
+      "patterns": [
+        "bagaimana sentimen berita",
+        "sentimen pemberitaan",
+        "sentimen tentang",
+        "apa sentimen berita mengenai"
+      ]
+    },
+    {
+      "tag": "topik_terbanyak",
+      "type": "database",
+      "patterns": [
+        "topik paling banyak diberitakan",
+        "isu paling ramai",
+        "topik terbanyak",
+        "isu yang paling banyak dibahas",
+        "topik dengan berita terbanyak"
+      ]
+    },
+    {
+      "tag": "analisis_berita",
+      "type": "ai",
+      "patterns": [
+        "analisis berita",
+        "analisis tentang berita",
+        "jelaskan berita",
+        "bedah berita",
+        "apa maksud berita",
+        "apa yang bisa disimpulkan dari berita",
+        "jelaskan pemberitaan",
+        "apa makna berita"
+      ]
+    },
+    {
+      "tag": "analisis_isu",
+      "type": "ai",
+      "patterns": [
+        "analisis isu",
+        "analisis perkembangan isu",
+        "perkembangan isu",
+        "dampak isu",
+        "penyebab isu",
+        "bagaimana perkembangan",
+        "bagaimana kondisi",
+        "kondisi ekonomi",
+        "kondisi politik",
+        "kondisi sosial",
+        "kondisi indonesia",
+        "situasi ekonomi",
+        "situasi politik",
+        "ekonomi indonesia",
+        "politik indonesia",
+        "perkembangan ekonomi",
+        "perkembangan politik",
+        "keadaan ekonomi",
+        "keadaan indonesia",
+        "isu ekonomi",
+        "isu politik",
+        "mengapa terjadi",
+        "apa penyebab",
+        "apa dampak",
+        "bagaimana situasi"
+      ]
+    },
+    {
+      "tag": "perbandingan_berita",
+      "type": "ai",
+      "patterns": [
+        "bandingkan berita",
+        "perbandingan berita",
+        "apa perbedaan berita",
+        "bandingkan pemberitaan",
+        "persamaan dan perbedaan berita",
+        "apa persamaan berita",
+        "bandingkan isu"
+      ]
+    },
+    {
+      "tag": "fallback",
+      "type": "static",
+      "responses": [
+        "Maaf, saya belum memahami pertanyaan tersebut. Kamu bisa mencoba bertanya tentang berita terbaru, topik pemberitaan, jumlah berita, sentimen, atau analisis isu publik di TILIEK."
+      ]
+    }
+  ]
+}

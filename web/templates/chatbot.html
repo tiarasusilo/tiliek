@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}Tanya Tiliek | TILIEK{% endblock %}
+
+{% block content %}
+
+<section class="chatbot-page">
+
+    <!-- HERO -->
+    <div class="chatbot-hero">
+
+        <div class="chatbot-hero-meta">
+            <span>TILIEK / ASISTEN INFORMASI</span>
+            <span>BERITA · DATA · PERSPEKTIF</span>
+        </div>
+
+        <div class="chatbot-hero-content">
+            <p class="chatbot-eyebrow">
+                RUANG PERCAKAPAN
+            </p>
+
+            <h1>
+                Tanya Tiliek<span>.</span>
+            </h1>
+
+            <p>
+                Ruang percakapan untuk menelusuri berita,
+                memahami isu publik, dan membaca hasil
+                analisis pemberitaan.
+            </p>
+        </div>
+
+        <div class="chatbot-hero-footer">
+            <span>ASISTEN INFORMASI TILIEK</span>
+            <span>01 — INTERAKSI</span>
+        </div>
+
+    </div>
+
+
+    <!-- CHAT WORKSPACE -->
+    <div class="chatbot-workspace">
+
+        <div class="chat-container">
+
+            <div class="chat-header">
+                <div class="chat-avatar">
+                    <img
+                        src="{{ url_for('static', filename='img/logo-chatbot.svg') }}"
+                        alt="Logo Tanya Tiliek"
+                    >
+                </div>
+                <div>
+                    <h3>Tanya Tiliek</h3>
+                    <span>Asisten informasi publik</span>
+                </div>
+
+                <span class="chat-status">● Online</span>
+            </div>
+
+
+            <!-- AREA PESAN -->
+            <div class="chat-messages" id="chatMessages">
+
+                <div class="message bot-message">
+                    <div class="message-avatar">
+                        <img
+                            src="{{ url_for('static', filename='img/logo-chatbot.svg') }}"
+                            alt="Logo Tanya Tiliek"
+                        >
+                    </div>
+                    <div class="message-content">
+                        <p>
+                            Halo! Saya Tanya Tiliek. Saya bisa membantu
+                            mencari berita, melihat topik pemberitaan,
+                            dan mengetahui sentimen berita.
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+
+
+            <!-- SARAN PERTANYAAN -->
+            <div class="chat-suggestions">
+                <button type="button"
+                        data-message="Berita terbaru">
+                    Berita terbaru
+                </button>
+
+                <button type="button"
+                        data-message="Berapa jumlah berita?">
+                    Jumlah berita
+                </button>
+
+                <button type="button"
+                        data-message="Apa topik terbanyak?">
+                    Topik terbanyak
+                </button>
+            </div>
+
+
+            <!-- INPUT -->
+            <form id="chatForm" class="chat-input-area">
+
+                <input
+                    type="text"
+                    id="chatInput"
+                    placeholder="Tulis pertanyaanmu di sini..."
+                    autocomplete="off"
+                    required
+                >
+
+                <button type="submit" id="sendButton">
+                    Kirim
+                </button>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</section>
+
+{% endblock %}
+
+
+{% block extra_css %}
+<link rel="stylesheet"
+      href="{{ url_for('static', filename='css/chatbot.css') }}">
+{% endblock %}
+
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/chatbot.js') }}"></script>
+{% endblock %}

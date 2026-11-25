@@ -1,9 +1,13 @@
+import json
 import re
 from collections import Counter
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
+from pathlib import Path
+from collections import Counter
+from sklearn.decomposition import TruncatedSVD
 
 from database.db import get_connection, init_db
 
@@ -433,6 +437,184 @@ def simpan_hasil(berita_ids, labels, kata_kunci, judul_berita):
         conn.close()
 
 
+def simpan_data_visualisasi():
+
+    print("\nMenyiapkan data visualisasi Peta Isu...")
+
+    # Lokasi database dan file JSON
+    BASE_DIR = Path(__file__).resolve().parent.parent
+    OUTPUT_FILE = Path(__file__).resolve().parent / "peta_isu.json"
+
+    connection = get_connection()
+
+    try:
+
+        # ==============================================
+        # MENGAMBIL DATA BERITA HASIL CLUSTERING
+        # ==============================================
+
+        rows = connection.execute("""
+            SELECT
+                b.id,
+                b.judul,
+                hp.teks_preprocessing,
+                t.id,
+                t.nama_topik
+
+            FROM hasil_clustering hc
+
+            JOIN berita b
+                ON b.id = hc.berita_id
+
+            JOIN hasil_preprocessing hp
+                ON hp.berita_id = b.id
+
+            JOIN topik t
+                ON t.id = hc.topik_id
+
+            WHERE t.aktif = 1
+                AND hp.teks_preprocessing IS NOT NULL
+                AND TRIM(hp.teks_preprocessing) != ''
+
+            ORDER BY b.id ASC
+        """).fetchall()
+
+        # ==============================================
+        # MENYIAPKAN SCATTER PLOT
+        # ==============================================
+
+        scatter_data = []
+
+        if len(rows) >= 2:
+
+            texts = [
+                row[2]
+                for row in rows
+            ]
+
+            try:
+
+                vectorizer = TfidfVectorizer(
+                    max_features=10000,
+                    min_df=2,
+                    max_df=0.90,
+                    ngram_range=(1, 2),
+                    sublinear_tf=True
+                )
+
+                matrix = vectorizer.fit_transform(texts)
+
+                if matrix.shape[1] >= 2:
+
+                    reducer = TruncatedSVD(
+                        n_components=2,
+                        random_state=42
+                    )
+
+                    coordinates = reducer.fit_transform(matrix)
+
+                    for index, row in enumerate(rows):
+
+                        scatter_data.append({
+                            "x": round(
+                                float(coordinates[index][0]), 5
+                            ),
+                            "y": round(
+                                float(coordinates[index][1]), 5
+                            ),
+                            "judul": row[1] or "Tanpa judul",
+                            "topik_id": str(row[3]),
+                            "nama_topik": row[4]
+                        })
+
+            except ValueError as error:
+
+                print(
+                    f"Gagal membuat koordinat scatter: {error}"
+                )
+
+        # ==============================================
+        # MENYIAPKAN WORD COUNT
+        # ==============================================
+
+        word_counters = {
+            "all": Counter()
+        }
+
+        for row in rows:
+
+            topic_id = str(row[3])
+            text = row[2] or ""
+
+            words = re.findall(
+                r"\b[a-zA-ZÀ-ÿ]{3,}\b",
+                text.lower()
+            )
+
+            if topic_id not in word_counters:
+                word_counters[topic_id] = Counter()
+
+            word_counters["all"].update(words)
+            word_counters[topic_id].update(words)
+
+        word_count_data = {}
+
+        for topic_id, counter in word_counters.items():
+
+            top_words = counter.most_common(10)
+
+            word_count_data[topic_id] = {
+                "labels": [
+                    word for word, count in top_words
+                ],
+                "values": [
+                    count for word, count in top_words
+                ]
+            }
+
+        # ==============================================
+        # MENYIMPAN HASIL KE JSON
+        # ==============================================
+
+        visualization_data = {
+            "scatter": scatter_data,
+            "word_count": word_count_data
+        }
+
+        OUTPUT_FILE.parent.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+        with open(
+            OUTPUT_FILE,
+            "w",
+            encoding="utf-8"
+        ) as file:
+
+            json.dump(
+                visualization_data,
+                file,
+                ensure_ascii=False,
+                indent=4
+            )
+
+        print(
+            f"Data scatter: {len(scatter_data)} berita"
+        )
+
+        print(
+            "Data word count berhasil disiapkan."
+        )
+
+        print(
+            f"File visualisasi tersimpan: {OUTPUT_FILE}"
+        )
+
+    finally:
+        connection.close()
+
+
 def ubah_nama_topik(topik_id, nama_baru):
     """Mengubah nama topik secara manual."""
     conn = get_connection()
@@ -576,6 +758,8 @@ def proses_clustering():
         kata_kunci,
         judul_berita
     )
+
+    simpan_data_visualisasi()
 
     tampilkan_topik()
 

@@ -43,10 +43,10 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 64px;
+    gap: 36px;
 
     margin-bottom: 40px;
-    padding: 36px 48px 44px;
+    padding: 30px 40px 24px;
 
     color: var(--gelap-teks);
     background-color: var(--gelap-bg);
@@ -60,34 +60,33 @@
     gap: 8px 24px;
 }
 
-.telusur-header .section-kicker {
-    color: var(--gelap-redup);
-}
-
+.telusur-header .section-kicker,
 .header-date {
     color: var(--gelap-redup);
-
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.14em;
+}
+
+.telusur-header-top .section-kicker {
+    color: var(--merah-terang);
 }
 
 .telusur-heading {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 40px;
+    gap: 32px;
 }
 
 .telusur-heading h1 {
-    margin-bottom: 24px;
+    margin-bottom: 16px;
 
     color: var(--gelap-teks);
     font-family: var(--font-heading);
-    font-size: clamp(40px, 6.4vw, 78px);
+    font-size: clamp(36px, 5vw, 56px);
     font-weight: 700;
-    line-height: 1.04;
-    letter-spacing: -0.01em;
+    line-height: 1.08;
 }
 
 .telusur-heading h1 em {
@@ -95,58 +94,58 @@
     font-style: italic;
 }
 
-.telusur-heading p {
-    max-width: 520px;
+.telusur-heading .telusur-eyebrow {
+    display: block;
+    margin-bottom: 10px;
 
-    color: #DCE1EA;
-    font-size: 16px;
-    line-height: 1.75;
+    color: var(--gelap-redup);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
 }
 
-/* Penghitung total berita: kotak krem besar dengan bayangan merah solid */
+.telusur-heading p {
+    max-width: 520px;
+    color: #DCE1EA;
+    font-size: 14px;
+    line-height: 1.7;
+}
 
 .telusur-total {
     flex-shrink: 0;
-
-    min-width: 290px;
-    padding: 26px 32px 24px;
+    min-width: 230px;
+    padding: 20px 24px;
 
     color: var(--gelap-bg);
     background-color: var(--gelap-teks);
-    border-top: 6px solid var(--merah);
-    box-shadow: 10px 10px 0 var(--merah);
+    border-top: 5px solid var(--merah);
+    box-shadow: 7px 7px 0 var(--merah);
 }
 
 .total-label {
     display: block;
-
     color: var(--merah);
-
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 700;
-    letter-spacing: 0.18em;
+    letter-spacing: 0.16em;
 }
 
 .telusur-total strong {
     display: block;
-    margin: 10px 0 6px;
+    margin: 8px 0 5px;
 
     color: var(--gelap-bg);
     font-family: var(--font-heading);
-    font-size: clamp(72px, 9vw, 112px);
+    font-size: clamp(56px, 7vw, 80px);
     font-weight: 700;
     line-height: 0.95;
-    letter-spacing: -0.02em;
-    font-variant-numeric: lining-nums;
 }
 
 .total-caption {
     color: #4A5670;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
 }
-
-/* Baris bawah header (sama seperti hero halaman Tentang) */
 
 .telusur-header-bottom {
     display: flex;
@@ -154,14 +153,13 @@
     flex-wrap: wrap;
     gap: 8px 24px;
 
-    padding-top: 16px;
-
+    padding-top: 14px;
     color: var(--gelap-redup);
     border-top: 1px solid var(--gelap-garis);
 
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.14em;
 }
 
 

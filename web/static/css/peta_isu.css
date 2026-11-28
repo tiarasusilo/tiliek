@@ -97,10 +97,10 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 64px;
+    gap: 36px;
 
     margin-bottom: 40px;
-    padding: 36px 48px 28px;
+    padding: 30px 40px 24px;
 
     color: var(--gelap-teks);
     background-color: var(--gelap-bg);
@@ -115,10 +115,9 @@
     gap: 8px 24px;
 
     color: var(--gelap-redup);
-
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.14em;
 }
 
 .issue-meta span:first-child {
@@ -127,8 +126,7 @@
 }
 
 .issue-hero-footer {
-    padding-top: 16px;
-
+    padding-top: 14px;
     border-top: 1px solid var(--gelap-garis);
 }
 
@@ -137,23 +135,21 @@
 }
 
 .issue-hero-content h1 {
-    max-width: 860px;
-    margin-bottom: 24px;
+    max-width: 820px;
+    margin-bottom: 16px;
 
     color: var(--gelap-teks);
     font-family: var(--font-heading);
-    font-size: clamp(40px, 6.4vw, 78px);
+    font-size: clamp(36px, 5vw, 56px);
     font-weight: 700;
-    line-height: 1.04;
-    letter-spacing: -0.01em;
+    line-height: 1.08;
 }
 
 .issue-hero-content p {
     max-width: 520px;
-
     color: #DCE1EA;
-    font-size: 16px;
-    line-height: 1.75;
+    font-size: 14px;
+    line-height: 1.7;
 }
 
 

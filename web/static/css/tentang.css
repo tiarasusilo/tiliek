@@ -32,7 +32,7 @@
 .about-eyebrow {
     margin-bottom: 14px;
 
-    color: var(--merah);
+    color: #B8C2D6;
 
     font-size: 11px;
     font-weight: 700;
@@ -96,13 +96,13 @@
     letter-spacing: 0.16em;
 }
 
+.about-hero-meta span:first-child {
+    color: #F0524A;
+}
+
 .about-hero-footer {
     padding-top: 16px;
     border-top: 1px solid var(--gelap-garis);
-}
-
-.about-hero .about-eyebrow {
-    color: var(--merah-terang);
 }
 
 .about-hero h1 {

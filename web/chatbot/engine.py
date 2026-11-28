@@ -1,9 +1,14 @@
 import json
 import re
-import sqlite3
+from collections import Counter
+from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 from .context_builder import (
+    SHORT_KEYWORDS,
+    get_connection,
+    parse_date,
     search_relevant_articles,
     build_news_context
 )
@@ -14,8 +19,6 @@ from .ai_handler import generate_news_analysis
 # CONFIGURATION
 # ==================================================
 
-BASE_DIR = Path(__file__).resolve().parents[2]
-DATABASE = BASE_DIR / "database" / "tiliek.db"
 INTENTS_FILE = Path(__file__).resolve().parent / "intents.json"
 
 
@@ -23,6 +26,7 @@ INTENTS_FILE = Path(__file__).resolve().parent / "intents.json"
 # LOAD INTENTS
 # ==================================================
 
+@lru_cache(maxsize=1)
 def load_intents():
     with open(INTENTS_FILE, "r", encoding="utf-8") as file:
         data = json.load(file)
@@ -31,33 +35,36 @@ def load_intents():
 
 
 # ==================================================
-# DATABASE CONNECTION
-# ==================================================
-
-def get_connection():
-    connection = sqlite3.connect(DATABASE)
-    connection.row_factory = sqlite3.Row
-    return connection
-
-
-# ==================================================
 # TEXT PROCESSING
 # ==================================================
 
 STOPWORDS = {
+    # kata tanya / kata umum
     "apa", "ada", "yang", "di", "ke", "dari", "dan",
-    "tentang", "mengenai", "untuk", "dengan", "ini",
+    "tentang", "mengenai", "soal", "untuk", "dengan", "ini",
     "itu", "saya", "aku", "ingin", "tolong", "carikan",
-    "cari", "berita", "tampilkan", "dong", "ya",
-    "berapa", "jumlah", "total", "the",
-    "bagaimana", "perkembangan", "isu", "analisis",
+    "cari", "berita", "pemberitaan", "tampilkan", "dong",
+    "ya", "berapa", "jumlah", "total", "the",
+    "bagaimana", "gimana", "perkembangan", "isu", "analisis",
     "jelaskan", "terjadi", "saat", "sekarang",
     "terkait", "dalam", "pada", "apakah",
     "mengapa", "kenapa", "dampak", "pengaruh",
     "terhadap", "kondisi", "bandingkan",
     "perbandingan", "bedah", "maksud", "bisa",
-    "disimpulkan", "berikan", "jelaskanlah"
+    "disimpulkan", "berikan", "jelaskanlah",
+    # kata kerja / kata pola intent (supaya tidak jadi keyword pencarian)
+    "isi", "bahas", "kaji", "ulas", "coba", "makna", "kesimpulan",
+    "penyebab", "situasi", "keadaan", "perbedaan", "persamaan",
+    "beda", "sentimen",
+    # penanda waktu
+    "hari", "kemarin", "kemaren", "minggu",
+    "pekan", "bulan", "lalu", "terbaru", "terkini",
+    "paling", "baru", "kini"
 }
+
+# Hanya dibuang pada intent sentimen_berita (di intent lain
+# kata "negatif"/"positif" bisa menjadi bagian topik).
+SENTIMENT_WORDS = {"positif", "negatif", "netral"}
 
 
 def normalize_text(text):
@@ -67,53 +74,82 @@ def normalize_text(text):
     return text
 
 
-def recognize_intent(message):
-    normalized = normalize_text(message)
-    intents = load_intents()
+@lru_cache(maxsize=1)
+def _prepared_intents():
+    """
+    Menyiapkan pola intent (regex kata utuh), diurutkan dari
+    pola terpanjang agar pola spesifik dicek lebih dulu.
+    """
 
-    # Cocokkan pola terpanjang terlebih dahulu
-    sorted_intents = sorted(
-        intents,
-        key=lambda item: max(
-            [len(pattern) for pattern in item.get("patterns", [])],
-            default=0
-        ),
-        reverse=True
-    )
+    prepared = []
 
-    for intent in sorted_intents:
-        for pattern in intent.get("patterns", []):
-            normalized_pattern = normalize_text(pattern)
+    for intent in load_intents():
+        patterns = [
+            normalize_text(pattern)
+            for pattern in intent.get("patterns", [])
+        ]
+        patterns = [pattern for pattern in patterns if pattern]
 
-            if normalized_pattern and normalized_pattern in normalized:
-                return intent
+        regexes = [
+            re.compile(rf"\b{re.escape(pattern)}\b")
+            for pattern in patterns
+        ]
 
+        longest = max((len(pattern) for pattern in patterns), default=0)
+
+        prepared.append((longest, intent, regexes))
+
+    prepared.sort(key=lambda item: item[0], reverse=True)
+
+    return prepared
+
+
+def _intent_by_tag(tag):
     return next(
-        (item for item in intents if item["tag"] == "fallback"),
+        (item for item in load_intents() if item["tag"] == tag),
         None
     )
 
 
-def extract_keywords(message, intent):
+def extract_keywords(message, intent=None):
     normalized = normalize_text(message)
 
-    # Hilangkan pola intent dari pertanyaan
-    for pattern in intent.get("patterns", []):
-        normalized_pattern = normalize_text(pattern)
+    drop_sentiment = bool(intent) and intent.get("tag") == "sentimen_berita"
 
-        if normalized_pattern:
-            normalized = normalized.replace(
-                normalized_pattern, " "
-            )
+    keywords = []
 
-    words = normalized.split()
+    for word in normalized.split():
+        if word in STOPWORDS:
+            continue
 
-    keywords = [
-        word for word in words
-        if word not in STOPWORDS and len(word) > 1
-    ]
+        if len(word) < 3 and word not in SHORT_KEYWORDS:
+            continue
+
+        if drop_sentiment and word in SENTIMENT_WORDS:
+            continue
+
+        keywords.append(word)
 
     return list(dict.fromkeys(keywords))
+
+
+def recognize_intent(message):
+    normalized = normalize_text(message)
+
+    # Cocokkan pola terpanjang terlebih dahulu, sebagai KATA UTUH
+    # (supaya "hai" tidak cocok dengan "thailand").
+    for _, intent, regexes in _prepared_intents():
+        for regex in regexes:
+            if regex.search(normalized):
+                return intent
+
+    # Deteksi pencarian berita berdasarkan topik
+    words = normalized.split()
+
+    if "berita" in words and extract_keywords(message):
+        return _intent_by_tag("cari_berita")
+
+    return _intent_by_tag("fallback")
 
 
 # ==================================================
@@ -124,15 +160,20 @@ def format_news(rows):
     results = []
 
     for row in rows:
+        summary = row.get("ringkasan") or ""
+
+        if not summary:
+            summary = (row.get("isi_berita") or "")[:300]
+
         results.append({
             "id": row["id"],
             "judul": row["judul"],
             "sumber": row["sumber"],
             "tanggal_terbit": row["tanggal_terbit"],
-            "ringkasan": row["ringkasan"],
+            "ringkasan": summary,
             "url": row["url"],
-            "topik": row["nama_topik"] or "Belum dikategorikan",
-            "sentimen": row["label_sentimen"] or "Belum dianalisis"
+            "topik": row.get("nama_topik") or "Belum dikategorikan",
+            "sentimen": row.get("label_sentimen") or "Belum dianalisis"
         })
 
     return results
@@ -151,7 +192,15 @@ def get_total_news():
     return total
 
 
-def get_latest_news(limit=5):
+def get_latest_news(limit=5, pool=100):
+    """
+    Mengambil berita dengan tanggal terbit paling baru.
+
+    Ambil `pool` berita yang terakhir masuk database, lalu urutkan
+    berdasarkan tanggal terbit (di-parse di Python, karena kolom
+    tanggal_terbit berupa teks).
+    """
+
     with get_connection() as connection:
         rows = connection.execute("""
             SELECT
@@ -160,115 +209,6 @@ def get_latest_news(limit=5):
                 b.sumber,
                 b.tanggal_terbit,
                 b.ringkasan,
-                b.url,
-                t.nama_topik,
-                hs.label_sentimen
-
-            FROM berita b
-
-            LEFT JOIN hasil_clustering hc
-                ON hc.berita_id = b.id
-
-            LEFT JOIN topik t
-                ON t.id = hc.topik_id
-
-            LEFT JOIN hasil_sentimen hs
-                ON hs.berita_id = b.id
-
-            ORDER BY b.created_at DESC
-            LIMIT ?
-        """, (limit,)).fetchall()
-
-    return format_news(rows)
-
-
-def search_news(keywords, sentiment=None, limit=5):
-    if not keywords:
-        return []
-
-    conditions = []
-    parameters = []
-
-    for keyword in keywords:
-        conditions.append("""
-            (
-                b.judul LIKE ?
-                OR b.ringkasan LIKE ?
-                OR b.isi_berita LIKE ?
-                OR t.nama_topik LIKE ?
-                OR t.kata_kunci LIKE ?
-            )
-        """)
-
-        search_term = f"%{keyword}%"
-
-        parameters.extend([
-            search_term,
-            search_term,
-            search_term,
-            search_term,
-            search_term
-        ])
-
-    if sentiment:
-        conditions.append("LOWER(hs.label_sentimen) = ?")
-        parameters.append(sentiment.lower())
-
-    where_clause = " AND ".join(conditions)
-
-    query = f"""
-        SELECT
-            b.id,
-            b.judul,
-            b.sumber,
-            b.tanggal_terbit,
-            b.ringkasan,
-            b.url,
-            t.nama_topik,
-            hs.label_sentimen
-
-        FROM berita b
-
-        LEFT JOIN hasil_clustering hc
-            ON hc.berita_id = b.id
-
-        LEFT JOIN topik t
-            ON t.id = hc.topik_id
-
-        LEFT JOIN hasil_sentimen hs
-            ON hs.berita_id = b.id
-
-        WHERE {where_clause}
-
-        ORDER BY b.created_at DESC
-        LIMIT ?
-    """
-
-    parameters.append(limit)
-
-    with get_connection() as connection:
-        rows = connection.execute(
-            query, parameters
-        ).fetchall()
-
-    return format_news(rows)
-
-
-def get_article_detail(news_id):
-    """
-    Mengambil detail dan isi berita berdasarkan ID.
-    """
-
-    with get_connection() as connection:
-        row = connection.execute("""
-            SELECT
-                b.id,
-                b.judul,
-                b.sumber,
-                b.tanggal_terbit,
-                b.ringkasan,
-                b.isi_berita,
-                b.status_isi,
                 b.url,
 
                 (
@@ -289,11 +229,20 @@ def get_article_detail(news_id):
                 ) AS label_sentimen
 
             FROM berita b
-            WHERE b.id = ?
-            LIMIT 1
-        """, (news_id,)).fetchone()
+            ORDER BY b.created_at DESC, b.id DESC
+            LIMIT ?
+        """, (pool,)).fetchall()
 
-    return dict(row) if row else None
+    articles = [dict(row) for row in rows]
+
+    articles.sort(
+        key=lambda article: (
+            parse_date(article["tanggal_terbit"]) or datetime.min
+        ),
+        reverse=True
+    )
+
+    return format_news(articles[:limit])
 
 
 def get_top_topics(limit=5):
@@ -345,10 +294,11 @@ def analyze_news(message, intent):
             "topics": []
         }
 
-    # Cari berita relevan
+    # Cari berita relevan (campuran terbaru + lama)
     articles = search_relevant_articles(
         keywords,
-        limit=5
+        limit=5,
+        balance_recent=True
     )
 
     # Susun konteks berita
@@ -380,8 +330,8 @@ def analyze_news(message, intent):
             "tanggal_terbit": article["tanggal"],
             "ringkasan": article["isi"][:300],
             "url": article["url"],
-            "topik": article["topik"],
-            "sentimen": article["sentimen"]
+            "topik": article["topik"] or "Belum dikategorikan",
+            "sentimen": article["sentimen"] or "Belum dianalisis"
         }
         for article in contexts
     ]
@@ -419,6 +369,12 @@ def process_message(message):
         }
 
     tag = intent["tag"]
+
+    # "Berita terbaru tentang banjir" -> cari berita bertopik banjir,
+    # bukan menampilkan berita terakhir secara umum.
+    if tag == "berita_terbaru" and extract_keywords(message, intent):
+        intent = _intent_by_tag("cari_berita") or intent
+        tag = intent["tag"]
 
     # ----------------------------------------------
     # STATIC RESPONSE
@@ -494,7 +450,8 @@ def process_message(message):
     if tag in [
         "analisis_berita",
         "analisis_isu",
-        "perbandingan_berita"
+        "perbandingan_berita",
+        "kajian_berita"
     ]:
         return analyze_news(message, intent)
 
@@ -525,10 +482,14 @@ def process_message(message):
                 "topics": []
             }
 
-        news = search_news(
+        articles = search_relevant_articles(
             keywords,
-            sentiment=sentiment
+            limit=5,
+            sentiment=sentiment,
+            balance_recent=False
         )
+
+        news = format_news(articles)
 
         if not news:
             response = (
@@ -540,6 +501,20 @@ def process_message(message):
                 f"Saya menemukan {len(news)} berita "
                 "yang sesuai dengan pencarianmu."
             )
+
+            # Ringkasan sentimen untuk pertanyaan sentimen umum.
+            if tag == "sentimen_berita" and sentiment is None:
+                counts = Counter(
+                    (item["sentimen"] or "").lower() for item in news
+                )
+                summary = ", ".join(
+                    f"{jumlah} {label}"
+                    for label, jumlah in counts.most_common()
+                )
+                response += (
+                    f" Sentimen dari {len(news)} berita teratas tersebut: "
+                    f"{summary}."
+                )
 
         return {
             "intent": tag,

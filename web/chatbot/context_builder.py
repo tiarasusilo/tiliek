@@ -1,11 +1,33 @@
+import os
 import sqlite3
-from pathlib import Path
-
 from datetime import datetime, timedelta
 from email.utils import parsedate_to_datetime
+from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[2]
-DATABASE = BASE_DIR / "database" / "tiliek.db"
+DATABASE = Path(os.getenv("TILIEK_DB", BASE_DIR / "database" / "tiliek.db"))
+
+# Berita dalam N hari terakhir dianggap "terbaru".
+RECENT_DAYS = 30
+
+# Keyword pendek yang tetap valid (singkatan umum).
+SHORT_KEYWORDS = {"as", "ri", "uu"}
+
+# Negara yang disebutkan secara eksplisit dalam pertanyaan.
+# Setiap grup berisi sinonim; berita cukup memuat salah satunya.
+COUNTRY_GROUPS = [
+    ("indonesia",), ("jepang",), ("inggris", "britania"),
+    ("amerika", "as"), ("china", "tiongkok"), ("rusia",),
+    ("ukraina",), ("israel",), ("palestina",), ("iran",),
+    ("india",), ("australia",), ("korea",), ("singapura",),
+    ("malaysia",), ("thailand",), ("vietnam",), ("filipina",),
+    ("kanada",), ("jerman",), ("prancis",), ("italia",),
+    ("arab",), ("turki",),
+]
+
+COUNTRY_LOOKUP = {
+    term: group for group in COUNTRY_GROUPS for term in group
+}
 
 
 def get_connection():
@@ -14,43 +36,89 @@ def get_connection():
     return connection
 
 
+# ==================================================
+# TANGGAL
+# ==================================================
+
+def parse_date(date_string):
+    """
+    Mengubah string tanggal menjadi datetime (tanpa timezone,
+    waktu lokal server). Mendukung format RFC 2822 (RSS)
+    dan ISO 8601. Mengembalikan None jika gagal.
+    """
+
+    if not date_string:
+        return None
+
+    value = str(date_string).strip()
+    parsed = None
+
+    try:
+        parsed = parsedate_to_datetime(value)
+    except (ValueError, TypeError, IndexError, OverflowError):
+        parsed = None
+
+    if parsed is None:
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone().replace(tzinfo=None)
+
+    return parsed
+
+
+def classify_datetime(article_date):
+    if article_date is None:
+        return "tidak diketahui"
+
+    cutoff_date = datetime.now() - timedelta(days=RECENT_DAYS)
+
+    return "terbaru" if article_date >= cutoff_date else "lama"
+
+
 def classify_article_date(date_string):
     """
     Mengelompokkan berita berdasarkan tanggal publikasi.
     Berita dalam 30 hari terakhir dianggap terbaru.
     """
 
-    if not date_string:
-        return "tidak diketahui"
+    return classify_datetime(parse_date(date_string))
 
-    try:
-        article_date = parsedate_to_datetime(date_string)
 
-        if article_date.tzinfo is not None:
-            article_date = article_date.astimezone().replace(tzinfo=None)
+# ==================================================
+# PENCARIAN
+# ==================================================
 
-        cutoff_date = datetime.now() - timedelta(days=30)
-
-        if article_date >= cutoff_date:
-            return "terbaru"
-
-        return "lama"
-
-    except (ValueError, TypeError, OverflowError):
-        return "tidak diketahui"
-
-    
-def search_relevant_articles(keywords, limit=5):
+def like_term(keyword):
     """
-    Mencari berita berdasarkan relevansi, kemudian menggabungkan
-    berita terbaru dan berita lama yang relevan.
+    Keyword pendek (mis. "as") dicocokkan sebagai kata utuh
+    dengan spasi di kiri-kanan agar tidak cocok ke "kasus", "pasar", dll.
+    """
 
-    Komposisi default:
-    - 3 berita terbaru (30 hari terakhir)
-    - 2 berita lama (lebih dari 30 hari)
+    if len(keyword) < 3:
+        return f"% {keyword} %"
 
-    Jika salah satu kelompok tidak mencukupi,
-    kekurangannya diisi dari kelompok lainnya.
+    return f"%{keyword}%"
+
+
+def search_relevant_articles(
+    keywords,
+    limit=5,
+    sentiment=None,
+    balance_recent=True
+):
+    """
+    Mencari berita berdasarkan relevansi.
+
+    balance_recent=True  -> campuran ~60% berita terbaru dan ~40%
+                            berita lama (untuk analisis AI).
+    balance_recent=False -> murni berdasarkan relevansi lalu tanggal
+                            (untuk pencarian berita biasa).
+
+    sentiment (opsional): "positif" / "negatif" / "netral".
     """
 
     if not keywords:
@@ -62,9 +130,9 @@ def search_relevant_articles(keywords, limit=5):
     search_parameters = []
 
     for keyword in keywords:
-        term = f"%{keyword}%"
+        term = like_term(keyword)
 
-        condition = """
+        conditions.append("""
             (
                 b.judul LIKE ?
                 OR b.ringkasan LIKE ?
@@ -80,9 +148,7 @@ def search_relevant_articles(keywords, limit=5):
                     )
                 )
             )
-        """
-
-        conditions.append(condition)
+        """)
         search_parameters.extend([term] * 5)
 
         score_cases.append("""
@@ -103,16 +169,57 @@ def search_relevant_articles(keywords, limit=5):
                 ELSE 0
             END
         """)
-
         score_parameters.extend([term] * 5)
 
     score_query = " + ".join(score_cases)
-    where_clause = " OR ".join(conditions)
+
+    # Pencarian awal: salah satu keyword cocok (OR), diurutkan dengan skor.
+    where_clause = "(" + " OR ".join(conditions) + ")"
+
+    # Negara yang disebut wajib ada di berita (salah satu sinonimnya).
+    anchor_groups = []
+
+    for keyword in keywords:
+        group = COUNTRY_LOOKUP.get(keyword)
+
+        if group and group not in anchor_groups:
+            anchor_groups.append(group)
+
+    anchor_parameters = []
+
+    for group in anchor_groups:
+        parts = []
+
+        for country in group:
+            term = like_term(country)
+            parts.append(
+                "(b.judul LIKE ? OR b.ringkasan LIKE ? OR b.isi_berita LIKE ?)"
+            )
+            anchor_parameters.extend([term, term, term])
+
+        where_clause += " AND (" + " OR ".join(parts) + ")"
+
+    # Filter sentimen (memakai hasil analisis sentimen terbaru).
+    sentiment_parameters = []
+
+    if sentiment:
+        where_clause += """
+            AND LOWER((
+                SELECT hs5.label_sentimen
+                FROM hasil_sentimen hs5
+                WHERE hs5.berita_id = b.id
+                ORDER BY hs5.processed_at DESC
+                LIMIT 1
+            )) = ?
+        """
+        sentiment_parameters.append(sentiment.lower())
 
     # Ambil kandidat lebih banyak agar tersedia pilihan
     # untuk kelompok berita terbaru dan berita lama.
-    candidate_limit = max(limit * 5, 20)
+    candidate_limit = max(limit * 8, 40)
 
+    # Catatan: tanggal_terbit berupa teks (bukan format sortable),
+    # jadi pengurutan tanggal dilakukan di Python setelah di-parse.
     query = f"""
         SELECT
             b.id,
@@ -147,7 +254,7 @@ def search_relevant_articles(keywords, limit=5):
 
         WHERE {where_clause}
 
-        ORDER BY relevance_score DESC, b.tanggal_terbit DESC
+        ORDER BY relevance_score DESC, b.id DESC
 
         LIMIT ?
     """
@@ -155,93 +262,76 @@ def search_relevant_articles(keywords, limit=5):
     parameters = (
         score_parameters
         + search_parameters
+        + anchor_parameters
+        + sentiment_parameters
         + [candidate_limit]
     )
 
     with get_connection() as connection:
-        rows = connection.execute(
-            query, parameters
-        ).fetchall()
+        rows = connection.execute(query, parameters).fetchall()
 
     candidates = [dict(row) for row in rows]
-
-    for article in candidates:
-        article["kategori_waktu"] = classify_article_date(
-            article["tanggal_terbit"]
-        )
 
     if not candidates:
         return []
 
-    # Pisahkan kandidat berdasarkan waktu publikasi.
-    recent_articles = [
-        article for article in candidates
-        if article["kategori_waktu"] == "terbaru"
-    ]
+    for article in candidates:
+        article["_dt"] = parse_date(article["tanggal_terbit"])
+        article["kategori_waktu"] = classify_datetime(article["_dt"])
 
-    older_articles = [
-        article for article in candidates
-        if article["kategori_waktu"] == "lama"
-    ]
+    def sort_key(article):
+        return (article["relevance_score"], article["_dt"] or datetime.min)
 
-    # Urutkan setiap kelompok berdasarkan relevansi.
-    recent_articles.sort(
-        key=lambda article: (
-            article["relevance_score"],
-            article["tanggal_terbit"] or ""
-        ),
-        reverse=True
-    )
+    candidates.sort(key=sort_key, reverse=True)
 
-    older_articles.sort(
-        key=lambda article: (
-            article["relevance_score"],
-            article["tanggal_terbit"] or ""
-        ),
-        reverse=True
-    )
+    # Untuk limit kecil atau pencarian biasa, relevansi lebih penting
+    # daripada pembagian terbaru/lama.
+    if not balance_recent or limit < 3:
+        selected = candidates[:limit]
+    else:
+        recent_articles = [
+            a for a in candidates if a["kategori_waktu"] == "terbaru"
+        ]
+        older_articles = [
+            a for a in candidates if a["kategori_waktu"] == "lama"
+        ]
 
-    # Pembagian kuota: sekitar 60% terbaru dan 40% lama.
-    recent_limit = (limit * 3) // 5
-    older_limit = limit - recent_limit
+        # Pembagian kuota: sekitar 60% terbaru dan 40% lama.
+        recent_limit = (limit * 3) // 5
+        older_limit = limit - recent_limit
 
-    selected_recent = recent_articles[:recent_limit]
-    selected_older = older_articles[:older_limit]
+        selected = recent_articles[:recent_limit] + older_articles[:older_limit]
 
-    selected = selected_recent + selected_older
+        # Isi kuota yang masih kosong dari kandidat yang belum terpilih
+        # (sudah terurut berdasarkan relevansi).
+        selected_ids = {a["id"] for a in selected}
 
-    # Isi kuota yang masih kosong dari kandidat yang belum terpilih.
-    selected_ids = {
-        article["id"] for article in selected
-    }
+        for article in candidates:
+            if len(selected) >= limit:
+                break
 
-    remaining_articles = [
-        article for article in candidates
-        if article["id"] not in selected_ids
-    ]
+            if article["id"] not in selected_ids:
+                selected.append(article)
+                selected_ids.add(article["id"])
 
-    remaining_articles.sort(
-        key=lambda article: (
-            article["relevance_score"],
-            article["tanggal_terbit"] or ""
-        ),
-        reverse=True
-    )
+        selected.sort(key=sort_key, reverse=True)
 
-    while len(selected) < limit and remaining_articles:
-        selected.append(remaining_articles.pop(0))
+    selected = selected[:limit]
 
-    return selected[:limit]
+    for article in selected:
+        article.pop("_dt", None)
+
+    return selected
 
 
 def build_news_context(news_list, max_chars=12000):
     """
     Menyiapkan konteks berita untuk diberikan kepada AI.
-    Informasi waktu dan relevansi ikut disertakan.
+    Anggaran karakter dibagi rata per artikel agar artikel
+    pertama tidak menghabiskan seluruh konteks.
     """
 
-    contexts = []
-    total_chars = 0
+    usable = []
 
     for article in news_list:
         content = (
@@ -250,16 +340,17 @@ def build_news_context(news_list, max_chars=12000):
             or ""
         ).strip()
 
-        if not content:
-            continue
+        if content:
+            usable.append((article, content))
 
-        remaining = max_chars - total_chars
+    if not usable:
+        return []
 
-        if remaining <= 0:
-            break
+    per_article = max_chars // len(usable)
 
-        content = content[:remaining]
+    contexts = []
 
+    for article, content in usable:
         contexts.append({
             "id": article["id"],
             "judul": article["judul"],
@@ -270,10 +361,8 @@ def build_news_context(news_list, max_chars=12000):
             "status_isi": article.get("status_isi"),
             "relevance_score": article.get("relevance_score", 0),
             "kategori_waktu": article.get("kategori_waktu", "tidak diketahui"),
-            "isi": content,
+            "isi": content[:per_article],
             "url": article["url"]
         })
-
-        total_chars += len(content)
 
     return contexts

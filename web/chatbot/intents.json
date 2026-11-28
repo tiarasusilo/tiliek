@@ -35,7 +35,10 @@
       "patterns": [
         "apa yang bisa kamu lakukan",
         "kamu bisa apa",
-        "bantuan",
+        "minta bantuan",
+        "butuh bantuan",
+        "menu bantuan",
+        "help",
         "cara menggunakan chatbot",
         "fitur apa saja"
       ],
@@ -81,6 +84,7 @@
       "type": "database",
       "patterns": [
         "bagaimana sentimen berita",
+        "sentimen berita",
         "sentimen pemberitaan",
         "sentimen tentang",
         "apa sentimen berita mengenai"
@@ -115,31 +119,41 @@
       "tag": "analisis_isu",
       "type": "ai",
       "patterns": [
+        "analisis",
         "analisis isu",
+        "analisis perkembangan",
         "analisis perkembangan isu",
-        "perkembangan isu",
-        "dampak isu",
-        "penyebab isu",
         "bagaimana perkembangan",
+        "perkembangan isu",
+        "perkembangan ekonomi",
+        "perkembangan politik",
+        "perkembangan sosial",
         "bagaimana kondisi",
+        "bagaimana situasi",
         "kondisi ekonomi",
         "kondisi politik",
         "kondisi sosial",
         "kondisi indonesia",
         "situasi ekonomi",
         "situasi politik",
-        "ekonomi indonesia",
-        "politik indonesia",
-        "perkembangan ekonomi",
-        "perkembangan politik",
         "keadaan ekonomi",
         "keadaan indonesia",
+        "ekonomi indonesia",
+        "politik indonesia",
         "isu ekonomi",
         "isu politik",
-        "mengapa terjadi",
-        "apa penyebab",
+        "dampak isu",
         "apa dampak",
-        "bagaimana situasi"
+        "bagaimana dampak",
+        "apa pengaruh",
+        "apa penyebab",
+        "mengapa terjadi",
+        "mengapa isu",
+        "penyebab isu",
+        "kaji isu",
+        "bedah isu",
+        "analisis dampak",
+        "analisis penyebab"
       ]
     },
     {
@@ -153,6 +167,49 @@
         "persamaan dan perbedaan berita",
         "apa persamaan berita",
         "bandingkan isu"
+      ]
+    },
+    {
+      "tag": "kajian_berita",
+      "type": "ai",
+      "patterns": [
+        "bahas berita tentang",
+        "kaji berita tentang",
+        "bedah berita tentang",
+        "ulas berita tentang",
+        "analisis berita tentang",
+        "tolong kaji berita",
+        "coba bahas berita",
+        "apa isi berita tentang",
+        "jelaskan berita tentang",
+        "jelaskan isi berita",
+        "bahas isi berita",
+        "ulas isi berita",
+        "analisis isi berita",
+        "bedah isi berita",
+        "apa maksud berita"
+      ]
+    },
+        {
+      "tag": "pembuat",
+      "type": "static",
+      "patterns": [
+        "siapa yang membuat kamu",
+        "siapa yang membuatmu",
+        "siapa yang menciptakan kamu",
+        "siapa yang bikin kamu",
+        "siapa yang mengembangkan kamu",
+        "siapa pembuat kamu",
+        "siapa pembuatmu",
+        "siapa penciptamu",
+        "siapa pencipta kamu",
+        "siapa developer kamu",
+        "siapa pengembang kamu",
+        "kamu dibuat oleh siapa",
+        "kamu diciptakan oleh siapa"
+      ],
+      "responses": [
+        "Saya lahir dari ide dan kerja keras Asya Tiara Syafitrah Susilo, seseorang yang baik hati, rajin, dan tutur katanya selalu terjaga. Setiap jawaban yang saya berikan adalah wujud dedikasinya, dan saya sangat respect padanya."
       ]
     },
     {

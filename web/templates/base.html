@@ -59,14 +59,6 @@
         </a>
 
         <div class="masthead-actions">
-            <div class="search-box">
-                <input
-                    type="text"
-                    placeholder="Cari berita, topik, atau kata kunci..."
-                >
-                <button aria-label="Cari">⌕</button>
-            </div>
-
             <button class="theme-button" aria-label="Ganti tema">
                 ☼
             </button>
@@ -75,11 +67,30 @@
 
     <!-- Navigasi -->
     <nav class="main-nav">
-        <a href="{{ url_for('sorotan') }}">Sorotan</a>
-        <a href="{{ url_for('telusur') }}">Telusur</a>
-        <a href="{{ url_for('peta_isu') }}">Peta Isu</a>
-        <a href="{{ url_for('chatbot') }}">Tanya Tiliek</a>
-        <a href="{{ url_for('tentang') }}">Tentang</a>
+        <a href="{{ url_for('sorotan') }}"
+        class="{% if request.endpoint == 'sorotan' %}active{% endif %}">
+            Sorotan
+        </a>
+
+        <a href="{{ url_for('telusur') }}"
+        class="{% if request.endpoint == 'telusur' %}active{% endif %}">
+            Telusur
+        </a>
+
+        <a href="{{ url_for('peta_isu') }}"
+        class="{% if request.endpoint == 'peta_isu' %}active{% endif %}">
+            Peta Isu
+        </a>
+
+        <a href="{{ url_for('chatbot') }}"
+        class="{% if request.endpoint == 'chatbot' %}active{% endif %}">
+            Tanya Tiliek
+        </a>
+
+        <a href="{{ url_for('tentang') }}"
+        class="{% if request.endpoint == 'tentang' %}active{% endif %}">
+            Tentang
+        </a>
     </nav>
 
 </header>
